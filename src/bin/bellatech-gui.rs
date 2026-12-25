@@ -355,7 +355,7 @@ impl BellaApp {
             }
             egui::ScrollArea::vertical()
                 .id_salt("ranking_scroll")
-                .max_height(240.0)
+                .max_height(if self.tab == 3 { f32::INFINITY } else { 240.0 })
                 .show(ui, |ui| {
                     for (i, entry) in rows.iter().enumerate() {
                         let value = self.ranking_category.score(&entry.score).unwrap_or(0.0);
@@ -777,7 +777,7 @@ impl BellaApp {
                 if s.ranking.category == self.cloud_category() {
                     egui::ScrollArea::vertical()
                         .id_salt("cloud_ranking_scroll")
-                        .max_height(420.0)
+                        .max_height(if self.tab == 3 { f32::INFINITY } else { 420.0 })
                         .show(ui, |ui| {
                             for r in &s.ranking.results {
                                 ui.separator();
