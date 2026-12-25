@@ -1,0 +1,13 @@
+/target
+/results/
+*.bak
+*.pem
+*.key
+*.pfx
+*.p12
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+/docs/*.rs
+/backend/wrangler.jsonc

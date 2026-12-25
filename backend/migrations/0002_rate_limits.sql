@@ -1,0 +1,1 @@
+CREATE TABLE rate_limits (scope TEXT NOT NULL, subject TEXT NOT NULL, window_start INTEGER NOT NULL, hits INTEGER NOT NULL DEFAULT 1 CHECK(hits>0), PRIMARY KEY(scope,subject,window_start)); CREATE INDEX idx_rate_limits_expiration ON rate_limits(window_start);

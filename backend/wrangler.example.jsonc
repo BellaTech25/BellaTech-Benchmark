@@ -1,0 +1,23 @@
+{
+    "name":  "bellatech-benchmark-api",
+    "main":  "src/index.ts",
+    "compatibility_date":  "2026-12-24",
+    "workers_dev":  true,
+    "d1_databases":  [
+                         {
+                             "binding":  "DB",
+                             "database_name":  "bellatech-benchmark-db",
+                             "database_id":  "YOUR_D1_DATABASE_ID",
+                             "migrations_dir":  "migrations"
+                         }
+                     ],
+    "observability":  {
+                          "enabled":  true
+                      },
+    "triggers":  {
+                     "crons":  [
+                                   "0 * * * *"
+                               ]
+                 }
+}
+

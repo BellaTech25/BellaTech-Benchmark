@@ -1,0 +1,14 @@
+CREATE TABLE installations (installation_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, nickname TEXT CHECK(nickname IS NULL OR length(nickname)<=32), created_at INTEGER NOT NULL DEFAULT (unixepoch()), last_seen INTEGER NOT NULL DEFAULT (unixepoch()));
+CREATE TABLE hardware (hardware_id TEXT PRIMARY KEY, cpu_model TEXT NOT NULL, architecture TEXT NOT NULL, physical_cores INTEGER NOT NULL CHECK(physical_cores>0), logical_threads INTEGER NOT NULL CHECK(logical_threads>=physical_cores), ram_bytes INTEGER, gpu_model TEXT, os TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch()));
+CREATE TABLE benchmark_results (result_id TEXT PRIMARY KEY, installation_id TEXT NOT NULL REFERENCES installations(installation_id) ON DELETE CASCADE, hardware_id TEXT NOT NULL REFERENCES hardware(hardware_id), score_version INTEGER NOT NULL, benchmark_version TEXT NOT NULL, repetitions INTEGER NOT NULL CHECK(repetitions BETWEEN 1 AND 10), single_core REAL, multi_core REAL, fp32 REAL, fp64 REAL, avx REAL, fma REAL, memory_read REAL, memory_write REAL, memory_latency REAL, overall REAL, report_hash TEXT NOT NULL, verification_status TEXT NOT NULL DEFAULT 'unverified' CHECK(verification_status IN ('unverified','validated','rejected')), created_at INTEGER NOT NULL DEFAULT (unixepoch()), UNIQUE(installation_id,report_hash));
+CREATE INDEX idx_ranking_overall ON benchmark_results(score_version, verification_status, overall DESC);
+CREATE INDEX idx_ranking_single_core ON benchmark_results(score_version, verification_status, single_core DESC);
+CREATE INDEX idx_ranking_multi_core ON benchmark_results(score_version, verification_status, multi_core DESC);
+CREATE INDEX idx_ranking_fp32 ON benchmark_results(score_version, verification_status, fp32 DESC);
+CREATE INDEX idx_ranking_fp64 ON benchmark_results(score_version, verification_status, fp64 DESC);
+CREATE INDEX idx_ranking_avx ON benchmark_results(score_version, verification_status, avx DESC);
+CREATE INDEX idx_ranking_fma ON benchmark_results(score_version, verification_status, fma DESC);
+CREATE INDEX idx_ranking_memory_read ON benchmark_results(score_version, verification_status, memory_read DESC);
+CREATE INDEX idx_ranking_memory_write ON benchmark_results(score_version, verification_status, memory_write DESC);
+CREATE INDEX idx_ranking_memory_latency ON benchmark_results(score_version, verification_status, memory_latency DESC);
+CREATE INDEX idx_installation_results ON benchmark_results(installation_id,created_at DESC); CREATE INDEX idx_hardware_cpu ON hardware(cpu_model); CREATE INDEX idx_result_hardware ON benchmark_results(hardware_id);

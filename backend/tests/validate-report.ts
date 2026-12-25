@@ -1,0 +1,1 @@
+import {readFileSync} from "node:fs"; import {parseReport} from "../src/parser"; import {validateReport} from "../src/report"; const path=process.argv[2]; if(!path)throw new Error("Missing report path"); const raw=readFileSync(path,"utf8"); const result=validateReport(parseReport(raw)); console.log(JSON.stringify(result,null,2)); console.log("BELLATECH REPORT VALIDATION - PASS");

@@ -1,0 +1,1 @@
+import type {Env} from "./types"; export async function maintenance(env:Env):Promise<void>{const cutoff=Math.floor(Date.now()/1000)-86400;await env.DB.prepare("DELETE FROM rate_limits WHERE window_start<?").bind(cutoff).run();}

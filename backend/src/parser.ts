@@ -1,0 +1,1 @@
+import {parse} from "lossless-json"; export function parseReport(raw:string):unknown{return parse(raw,null,(value:string)=>{const n=Number(value);return Number.isInteger(n)&&!Number.isSafeInteger(n)?value:n;});}

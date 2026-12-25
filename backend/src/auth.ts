@@ -1,0 +1,2 @@
+import type {Env} from "./types"; import {sha256} from "./crypto"; export interface Installation {installation_id:string;} export async function authenticate(request:Request,env:Env):Promise<Installation|null>{const authorization=request.headers.get("Authorization");if(!authorization)return null;const match=/^Bearer ([a-f0-9]{64})$/.exec(authorization);if(!match)return null;const hash=await sha256(match[1]);return await env.DB.prepare("SELECT installation_id FROM installations WHERE token_hash=?").bind(hash).first<Installation>();}
+
