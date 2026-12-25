@@ -66,7 +66,7 @@ impl Default for BellaApp {
             cloud_snapshot: None,
             cloud_error: None,
             global_ranking: true,
-            language: Language::default(),
+            language: bellatech_benchmark::ui::preferences::load_language(),
         }
     }
 }
@@ -214,17 +214,24 @@ impl BellaApp {
                     .strong()
                     .color(orange),
                 );
-                ui.small("Overall performance score");
+                ui.small(self.language.tr(
+                    "Overall performance score",
+                    "Punteggio prestazioni complessivo",
+                ));
                 ui.add_space(8.0);
                 ui.add_enabled(
                     false,
-                    egui::Button::new("PUBLISH RESULT").min_size(egui::vec2(180.0, 30.0)),
+                    egui::Button::new(self.language.tr("PUBLISH RESULT", "PUBBLICA RISULTATO"))
+                        .min_size(egui::vec2(180.0, 30.0)),
                 )
-                .on_hover_text("Secure result publishing under development");
+                .on_hover_text(self.language.tr(
+                    "Secure result publishing under development",
+                    "Pubblicazione sicura in sviluppo",
+                ));
                 ui.separator();
                 for category in Category::ALL.into_iter().skip(1) {
                     ui.horizontal(|ui| {
-                        ui.label(category.label());
+                        ui.label(category_label(self.language, category));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.colored_label(
                                 orange,
@@ -244,7 +251,10 @@ impl BellaApp {
                     }
                 }
             } else {
-                ui.label("Run a benchmark to calculate your BellaScore.");
+                ui.label(self.language.tr(
+                    "Run a benchmark to calculate your BellaScore.",
+                    "Esegui un benchmark per calcolare il tuo BellaScore.",
+                ));
             }
         });
     }
@@ -253,27 +263,36 @@ impl BellaApp {
     fn ranking_panel(&mut self, ui: &mut egui::Ui) {
         let orange = egui::Color32::from_rgb(255, 157, 56);
         ui.group(|ui| {
-            ui.heading("HARDWARE RANKING");
+            ui.heading(self.language.tr("HARDWARE RANKING", "CLASSIFICA HARDWARE"));
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("ranking_category")
-                    .selected_text(self.ranking_category.label())
+                    .selected_text(category_label(self.language, self.ranking_category))
                     .show_ui(ui, |ui| {
                         for category in Category::ALL {
                             ui.selectable_value(
                                 &mut self.ranking_category,
                                 category,
-                                category.label(),
+                                category_label(self.language, category),
                             );
                         }
                     });
                 if ui
-                    .add_enabled(self.worker.is_none(), egui::Button::new("Refresh"))
+                    .add_enabled(
+                        self.worker.is_none(),
+                        egui::Button::new(self.language.tr("Refresh", "Aggiorna")),
+                    )
                     .clicked()
                 {
                     self.refresh_ranking();
                 }
             });
-            ui.checkbox(&mut self.group_by_cpu, "Best result per CPU model");
+            ui.checkbox(
+                &mut self.group_by_cpu,
+                self.language.tr(
+                    "Best result per CPU model",
+                    "Miglior risultato per modello CPU",
+                ),
+            );
             ui.small(format!(
                 "{} compatible reports | {} skipped",
                 self.ranking.entries.len(),
@@ -293,7 +312,10 @@ impl BellaApp {
                 .and_then(|r| self.ranking_category.score(&r.score))
                 .unwrap_or(1.0);
             if rows.is_empty() {
-                ui.label("No compatible results in this category.");
+                ui.label(self.language.tr(
+                    "No compatible results in this category.",
+                    "Nessun risultato compatibile in questa categoria.",
+                ));
             }
             egui::ScrollArea::vertical()
                 .id_salt("ranking_scroll")
@@ -383,7 +405,11 @@ impl eframe::App for BellaApp {
                     } else {
                         egui::Color32::LIGHT_GREEN
                     },
-                    format!("LOCAL ENGINE | {}", self.status),
+                    format!(
+                        "{} | {}",
+                        self.language.tr("LOCAL ENGINE", "MOTORE LOCALE"),
+                        status_label(self.language, &self.status)
+                    ),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.hyperlink_to("BellaTech Web | 2027", "https://bellatechweb.it")
@@ -401,14 +427,17 @@ impl eframe::App for BellaApp {
                     0 => {
                         ui.columns(2, |cols| {
                             cols[0].group(|ui| {
-                                ui.heading("Benchmark Configuration");
+                                ui.heading(
+                                    self.language
+                                        .tr("Benchmark Configuration", "Configurazione benchmark"),
+                                );
                                 ui.add_space(12.0);
-                                ui.label("Benchmark mode");
+                                ui.label(self.language.tr("Benchmark mode", "ModalitÃ  benchmark"));
                                 let modes = [
-                                    "Full Benchmark",
-                                    "CPU Single Core",
-                                    "CPU Multicore",
-                                    "Memory & Cache",
+                                    self.language.tr("Full Benchmark", "Benchmark completo"),
+                                    self.language.tr("CPU Single Core", "CPU singolo core"),
+                                    self.language.tr("CPU Multicore", "CPU multicore"),
+                                    self.language.tr("Memory & Cache", "Memoria e cache"),
                                 ];
                                 egui::ComboBox::from_id_salt("mode")
                                     .selected_text(modes[self.mode])
@@ -418,15 +447,21 @@ impl eframe::App for BellaApp {
                                         }
                                     });
                                 ui.add_space(12.0);
-                                ui.label("Benchmark passes");
+                                ui.label(
+                                    self.language
+                                        .tr("Benchmark passes", "Numero di ripetizioni"),
+                                );
                                 ui.add(egui::Slider::new(&mut self.passes, 1..=10));
                                 ui.add_space(16.0);
                                 if self.worker.is_none() {
                                     if ui
                                         .add(
-                                            egui::Button::new("START BENCHMARK")
-                                                .fill(egui::Color32::from_rgb(180, 100, 30))
-                                                .min_size(egui::vec2(220.0, 40.0)),
+                                            egui::Button::new(
+                                                self.language
+                                                    .tr("START BENCHMARK", "AVVIA BENCHMARK"),
+                                            )
+                                            .fill(egui::Color32::from_rgb(180, 100, 30))
+                                            .min_size(egui::vec2(220.0, 40.0)),
                                         )
                                         .clicked()
                                     {
@@ -436,9 +471,12 @@ impl eframe::App for BellaApp {
                                     if ui
                                         .add_enabled(
                                             self.status != "STOPPING",
-                                            egui::Button::new("STOP BENCHMARK")
-                                                .fill(egui::Color32::from_rgb(150, 45, 45))
-                                                .min_size(egui::vec2(220.0, 40.0)),
+                                            egui::Button::new(
+                                                self.language
+                                                    .tr("STOP BENCHMARK", "INTERROMPI BENCHMARK"),
+                                            )
+                                            .fill(egui::Color32::from_rgb(150, 45, 45))
+                                            .min_size(egui::vec2(220.0, 40.0)),
                                         )
                                         .clicked()
                                     {
@@ -451,22 +489,37 @@ impl eframe::App for BellaApp {
                                         .show_percentage()
                                         .fill(orange),
                                 );
-                                ui.label(format!("Status: {}", self.status));
+                                ui.label(format!(
+                                    "{}: {}",
+                                    self.language.tr("Status", "Stato"),
+                                    status_label(self.language, &self.status)
+                                ));
                             });
                             self.score_panel(&mut cols[1]);
                             cols[1].add_space(12.0);
                             cols[1]
                                 .push_id("dashboard_leaderboard", |ui| self.leaderboard_panel(ui));
                             cols[0].group(|ui| {
-                                ui.heading("System Overview");
+                                ui.heading(
+                                    self.language.tr("System Overview", "Panoramica sistema"),
+                                );
                                 ui.add_space(12.0);
                                 ui.label(&self.cpu.brand);
-                                ui.label(format!("Physical cores: {}", self.physical));
                                 ui.label(format!(
-                                    "Logical processors: {}",
+                                    "{}: {}",
+                                    self.language.tr("Physical cores", "Core fisici"),
+                                    self.physical
+                                ));
+                                ui.label(format!(
+                                    "{}: {}",
+                                    self.language.tr("Logical processors", "Processori logici"),
                                     self.cpu.logical_processors
                                 ));
-                                ui.label(format!("Architecture: {}", self.cpu.architecture));
+                                ui.label(format!(
+                                    "{}: {}",
+                                    self.language.tr("Architecture", "Architettura"),
+                                    self.cpu.architecture
+                                ));
                                 ui.label(format!(
                                     "AVX2: {} | FMA: {}",
                                     self.cpu.avx2, self.cpu.fma
@@ -477,12 +530,24 @@ impl eframe::App for BellaApp {
                         });
                     }
                     1 => {
-                        ui.heading("Hardware Information");
+                        ui.heading(
+                            self.language
+                                .tr("Hardware Information", "Informazioni hardware"),
+                        );
                         ui.label(&self.cpu.brand);
-                        ui.label(format!("Vendor: {}", self.cpu.vendor));
-                        ui.label(format!("Physical cores: {}", self.physical));
                         ui.label(format!(
-                            "Logical processors: {}",
+                            "{}: {}",
+                            self.language.tr("Vendor", "Produttore"),
+                            self.cpu.vendor
+                        ));
+                        ui.label(format!(
+                            "{}: {}",
+                            self.language.tr("Physical cores", "Core fisici"),
+                            self.physical
+                        ));
+                        ui.label(format!(
+                            "{}: {}",
+                            self.language.tr("Logical processors", "Processori logici"),
                             self.cpu.logical_processors
                         ));
                         ui.label(format!(
@@ -507,7 +572,10 @@ impl eframe::App for BellaApp {
                                 self.language.tr("Settings", "Impostazioni"),
                             ][self.tab],
                         );
-                        ui.label("Module under development");
+                        ui.label(
+                            self.language
+                                .tr("Module under development", "Modulo in sviluppo"),
+                        );
                     }
                 });
         });
@@ -595,13 +663,17 @@ impl BellaApp {
     fn global_panel(&mut self, ui: &mut egui::Ui) {
         let _orange = egui::Color32::from_rgb(255, 157, 56);
         ui.group(|ui| {
-            ui.heading("GLOBAL LEADERBOARD");
+            ui.heading(self.language.tr("GLOBAL LEADERBOARD", "CLASSIFICA GLOBALE"));
             let previous = self.ranking_category;
             egui::ComboBox::from_id_salt("cloud_category")
-                .selected_text(self.ranking_category.label())
+                .selected_text(category_label(self.language, self.ranking_category))
                 .show_ui(ui, |ui| {
                     for category in Category::ALL {
-                        ui.selectable_value(&mut self.ranking_category, category, category.label());
+                        ui.selectable_value(
+                            &mut self.ranking_category,
+                            category,
+                            category_label(self.language, category),
+                        );
                     }
                 });
             if previous != self.ranking_category {
@@ -610,7 +682,7 @@ impl BellaApp {
             if ui
                 .add_enabled(
                     self.worker.is_none() && self.cloud_worker.is_none(),
-                    egui::Button::new("Refresh Cloud"),
+                    egui::Button::new(self.language.tr("Refresh Cloud", "Aggiorna cloud")),
                 )
                 .clicked()
             {
@@ -618,7 +690,7 @@ impl BellaApp {
             }
             if self.cloud_worker.is_some() {
                 ui.spinner();
-                ui.small("Synchronizing...");
+                ui.small(self.language.tr("Synchronizing...", "Sincronizzazione..."));
             }
             if let Some(e) = &self.cloud_error {
                 ui.colored_label(egui::Color32::LIGHT_RED, format!("Cloud unavailable: {e}"));
@@ -639,10 +711,16 @@ impl BellaApp {
                             }
                         });
                 } else {
-                    ui.small("Refresh to load selected category.");
+                    ui.small(self.language.tr(
+                        "Refresh to load selected category.",
+                        "Aggiorna per caricare la categoria selezionata.",
+                    ));
                 }
             } else {
-                ui.label("No cloud results loaded.");
+                ui.label(self.language.tr(
+                    "No cloud results loaded.",
+                    "Nessun risultato cloud caricato.",
+                ));
             }
         });
     }
@@ -651,8 +729,16 @@ impl BellaApp {
     fn leaderboard_panel(&mut self, ui: &mut egui::Ui) {
         let previous = self.global_ranking;
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.global_ranking, false, "Local");
-            ui.selectable_value(&mut self.global_ranking, true, "Global");
+            ui.selectable_value(
+                &mut self.global_ranking,
+                false,
+                self.language.tr("Local", "Locale"),
+            );
+            ui.selectable_value(
+                &mut self.global_ranking,
+                true,
+                self.language.tr("Global", "Globale"),
+            );
         });
         if self.global_ranking {
             if !previous {
@@ -666,7 +752,10 @@ impl BellaApp {
 }
 impl BellaApp {
     fn console_panel(&self, ui: &mut egui::Ui) {
-        ui.heading("LIVE BENCHMARK CONSOLE");
+        ui.heading(
+            self.language
+                .tr("LIVE BENCHMARK CONSOLE", "CONSOLE BENCHMARK IN TEMPO REALE"),
+        );
         egui::Frame::new()
             .fill(egui::Color32::from_rgb(8, 12, 17))
             .inner_margin(12.0)
@@ -695,13 +784,28 @@ impl BellaApp {
 impl BellaApp {
     fn cloud_indicator(&self, ui: &mut egui::Ui) {
         let (label, color) = if self.cloud_worker.is_some() {
-            ("CLOUD | CONNECTING", egui::Color32::from_rgb(255, 157, 56))
+            (
+                self.language
+                    .tr("CLOUD | CONNECTING", "CLOUD | CONNESSIONE"),
+                egui::Color32::from_rgb(255, 157, 56),
+            )
         } else if self.cloud_error.is_some() {
-            ("CLOUD | UNAVAILABLE", egui::Color32::LIGHT_RED)
+            (
+                self.language
+                    .tr("CLOUD | UNAVAILABLE", "CLOUD | NON DISPONIBILE"),
+                egui::Color32::LIGHT_RED,
+            )
         } else if self.cloud_snapshot.is_some() {
-            ("CLOUD | CONNECTED", egui::Color32::LIGHT_GREEN)
+            (
+                self.language.tr("CLOUD | CONNECTED", "CLOUD | CONNESSO"),
+                egui::Color32::LIGHT_GREEN,
+            )
         } else {
-            ("CLOUD | NOT CONNECTED", egui::Color32::GRAY)
+            (
+                self.language
+                    .tr("CLOUD | NOT CONNECTED", "CLOUD | NON CONNESSO"),
+                egui::Color32::GRAY,
+            )
         };
         ui.colored_label(color, label);
     }
@@ -759,10 +863,41 @@ impl BellaApp {
         ui.heading(lang.tr("Settings", "Impostazioni"));
         ui.add_space(12.0);
         ui.group(|ui| {
-            ui.heading(lang.tr("Application language", "Lingua dell applicazione"));
+            ui.heading(lang.tr("Application language", "Lingua dell'applicazione"));
             ui.add_space(8.0);
             ui.radio_value(&mut self.language, Language::English, "English");
             ui.radio_value(&mut self.language, Language::Italian, "Italiano");
+            if lang != self.language {
+                if let Err(e) = bellatech_benchmark::ui::preferences::save_language(self.language) {
+                    self.logs.push(format!("[ERROR] Settings: {e}"));
+                }
+            }
         });
+    }
+}
+fn category_label(lang: Language, category: Category) -> &'static str {
+    match category {
+        Category::Overall => lang.tr("Overall BellaScore", "BellaScore complessivo"),
+        Category::SingleCore => lang.tr("Single Core", "Singolo core"),
+        Category::MultiCore => lang.tr("Multi Core", "Multicore"),
+        Category::Fp32 => "FP32",
+        Category::Fp64 => "FP64",
+        Category::Avx => "AVX",
+        Category::Fma => "FMA",
+        Category::MemoryRead => lang.tr("Memory Read", "Lettura memoria"),
+        Category::MemoryWrite => lang.tr("Memory Write", "Scrittura memoria"),
+        Category::MemoryLatency => lang.tr("Memory Latency", "Latenza memoria"),
+    }
+}
+
+fn status_label<'a>(lang: Language, status: &'a str) -> &'a str {
+    match status {
+        "READY" => lang.tr("READY", "PRONTO"),
+        "RUNNING" => lang.tr("RUNNING", "IN ESECUZIONE"),
+        "COMPLETED" => lang.tr("COMPLETED", "COMPLETATO"),
+        "FAILED" => lang.tr("FAILED", "ERRORE"),
+        "STOPPING" => lang.tr("STOPPING", "INTERRUZIONE"),
+        "CANCELLED" => lang.tr("CANCELLED", "ANNULLATO"),
+        _ => status,
     }
 }
