@@ -1,6 +1,6 @@
 use bellatech_benchmark::cloud::client::CloudClient;
 fn main() -> Result<(), String> {
-    let client = CloudClient::local()?;
+    let client = CloudClient::production()?;
     let health = client.health()?;
     println!("BELLATECH CLOUD CLIENT");
     println!("Server: {} | Database: {}", health.status, health.database);

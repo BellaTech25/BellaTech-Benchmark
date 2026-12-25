@@ -12,7 +12,7 @@ fn write_buffer(data: &mut [u64], value: u64) {
     data.fill(value);
 }
 pub fn run(size_bytes: usize) -> WriteResult {
-    assert!(size_bytes >= 8 && size_bytes % 8 == 0);
+    assert!(size_bytes >= 8 && size_bytes.is_multiple_of(8));
     let mut data = vec![0u64; size_bytes / 8];
     let passes = (512 * 1024 * 1024 / size_bytes).max(2);
     write_buffer(&mut data, 1);

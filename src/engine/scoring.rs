@@ -34,7 +34,7 @@ fn metric(entry: &Value, key: &str) -> Option<f64> {
     let mut values: Vec<f64> = m.iter().filter_map(|v| positive(&v[key])).collect();
     values.sort_by(f64::total_cmp);
     let n = values.len();
-    Some(if n % 2 == 0 {
+    Some(if n.is_multiple_of(2) {
         (values[n / 2 - 1] + values[n / 2]) / 2.0
     } else {
         values[n / 2]

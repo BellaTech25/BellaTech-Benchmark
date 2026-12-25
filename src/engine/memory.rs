@@ -14,7 +14,7 @@ fn read_buffer(data: &[u64]) -> u64 {
     data.iter().fold(0u64, |sum, &v| sum.wrapping_add(v))
 }
 pub fn run(size_bytes: usize) -> MemoryResult {
-    assert!(size_bytes >= 8 && size_bytes % 8 == 0);
+    assert!(size_bytes >= 8 && size_bytes.is_multiple_of(8));
     let count = size_bytes / 8;
     let data: Vec<u64> = (0..count as u64).collect();
     let expected = (count as u64).wrapping_mul(count as u64 - 1) / 2;

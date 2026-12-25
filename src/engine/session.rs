@@ -22,3 +22,8 @@ impl Session {
         self.entries.len()
     }
 }
+impl Session {
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}

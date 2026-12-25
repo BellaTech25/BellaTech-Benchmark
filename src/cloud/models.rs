@@ -49,3 +49,25 @@ pub struct RankingResponse {
     pub score_version: u32,
     pub results: Vec<RankingEntry>,
 }
+#[derive(Deserialize)]
+pub struct RegistrationResponse {
+    pub success: bool,
+    pub installation_id: String,
+    pub token: String,
+}
+#[derive(Debug, Deserialize)]
+pub struct UploadResponse {
+    pub success: bool,
+    pub result_id: String,
+    pub hardware_id: String,
+    pub duplicate: bool,
+    pub score_version: u32,
+    pub score: std::collections::BTreeMap<String, Option<f64>>,
+    pub result_count: usize,
+}
+#[derive(Debug, Deserialize)]
+pub struct DeleteResponse {
+    pub success: bool,
+    pub deleted_results: usize,
+    pub installation_deleted: bool,
+}

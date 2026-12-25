@@ -50,3 +50,8 @@ Developed by BellaTech Web.
 Licensed under the [Apache License 2.0](LICENSE).
 
 Copyright 2026 BellaTech Web.
+
+## Privacy
+
+- [Privacy Policy - English](PRIVACY.md)
+- [Informativa sulla privacy - Italiano](PRIVACY.it.md)

@@ -1,6 +1,7 @@
 use bellatech_benchmark::engine::ranking::{Category, RankingDatabase};
 fn main() {
-    let db = RankingDatabase::load("results").expect("Unable to load ranking");
+    let db = RankingDatabase::load(bellatech_benchmark::engine::report::results_directory())
+        .expect("Unable to load ranking");
     println!("BELLATECH RANKING ENGINE v1");
     println!(
         "Compatible reports: {} | Skipped: {}",

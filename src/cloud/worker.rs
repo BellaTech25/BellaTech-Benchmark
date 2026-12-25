@@ -19,7 +19,7 @@ impl CloudWorker {
             .name("bellatech-cloud".into())
             .spawn(move || {
                 let result = (|| {
-                    let client = CloudClient::local()?;
+                    let client = CloudClient::production()?;
                     let health = client.health()?;
                     let stats = client.stats()?;
                     let ranking = client.ranking(&category, limit)?;

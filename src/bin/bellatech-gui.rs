@@ -13,6 +13,12 @@ use bellatech_benchmark::ui::localization::Language;
 use bellatech_benchmark::updater::{models::UpdateStatus, worker::UpdateWorker};
 use eframe::egui;
 struct BellaApp {
+    auto_publish: bool,
+    delete_worker: Option<bellatech_benchmark::cloud::delete_worker::DeleteWorker>,
+    delete_confirmation: Option<bool>,
+    delete_status: String,
+    publish_worker: Option<bellatech_benchmark::cloud::publish_worker::PublishWorker>,
+    publish_status: String,
     auto_update: bool,
     update_worker: Option<UpdateWorker>,
     update_status: Option<UpdateStatus>,
@@ -55,6 +61,12 @@ impl Default for BellaApp {
             cpu,
             physical,
             passes: 3,
+            auto_publish: bellatech_benchmark::ui::preferences::load_auto_publish(),
+            publish_worker: None,
+            delete_worker: None,
+            delete_confirmation: None,
+            delete_status: String::new(),
+            publish_status: String::new(),
             mode: 0,
             tab: 0,
             logs,
@@ -70,7 +82,7 @@ impl Default for BellaApp {
             cloud_worker: None,
             cloud_snapshot: None,
             cloud_error: None,
-            global_ranking: true,
+            global_ranking: bellatech_benchmark::release::CLOUD_ENABLED,
             auto_update: bellatech_benchmark::ui::preferences::load_auto_update(),
             update_worker: None,
             update_status: None,
@@ -81,6 +93,14 @@ impl Default for BellaApp {
 }
 impl BellaApp {
     fn start_benchmark(&mut self) {
+        if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
+            return;
+        }
+        if self.publish_worker.is_some() {
+            self.logs
+                .push("[INFO] Wait for publication to complete".into());
+            return;
+        }
         if self.update_worker.is_some() {
             self.logs
                 .push("[INFO] Wait for update check to complete".into());
@@ -101,6 +121,7 @@ impl BellaApp {
         self.logs.clear();
         self.progress = 0.0;
         self.report_path = None;
+        self.publish_status.clear();
         self.score = None;
         match BenchmarkWorker::spawn(move |tx, token| execution::execute(mode, config, tx, token)) {
             Ok(worker) => {
@@ -125,7 +146,16 @@ impl BellaApp {
     fn poll_worker(&mut self) {
         let mut finished = false;
         if let Some(worker) = &self.worker {
-            while let Ok(event) = worker.events.try_recv() {
+            let mut disconnected = false;
+            loop {
+                let event = match worker.events.try_recv() {
+                    Ok(event) => event,
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                };
                 match event {
                     BenchmarkEvent::Started { mode, passes } => {
                         self.logs.push(format!("[START] {mode} | {passes} passes"))
@@ -158,26 +188,25 @@ impl BellaApp {
                     }
                 }
             }
-            if worker.is_finished() && !finished {
+            if disconnected && !finished {
                 self.status = "FAILED".into();
                 self.logs
                     .push("[ERROR] Worker exited without completion event".into());
                 finished = true;
             }
         }
-        if finished {
-            if let Some(worker) = self.worker.take() {
-                if let Err(e) = worker.join() {
-                    self.logs.push(e);
-                    self.status = "FAILED".into();
-                }
-            }
+        if finished
+            && let Some(worker) = self.worker.take()
+            && let Err(e) = worker.join()
+        {
+            self.logs.push(e);
+            self.status = "FAILED".into();
         }
     }
 }
 impl BellaApp {
     fn refresh_ranking(&mut self) {
-        match RankingDatabase::load("results") {
+        match RankingDatabase::load(bellatech_benchmark::engine::report::results_directory()) {
             Ok(db) => {
                 self.ranking = db;
                 self.ranking_error = None;
@@ -207,15 +236,16 @@ impl BellaApp {
                 .ok()
         }) {
             self.score = Some(entry.score.clone());
+            self.report_path = Some(entry.report_path.to_string_lossy().into_owned());
         }
     }
 }
 impl BellaApp {
-    fn score_panel(&self, ui: &mut egui::Ui) {
+    fn score_panel(&mut self, ui: &mut egui::Ui) {
         let orange = egui::Color32::from_rgb(255, 157, 56);
         ui.group(|ui| {
             ui.heading("BELLA SCORE v1");
-            if let Some(score) = &self.score {
+            if let Some(score) = &self.score.clone() {
                 ui.label(&score.cpu);
                 ui.label(
                     egui::RichText::new(
@@ -233,15 +263,7 @@ impl BellaApp {
                     "Punteggio prestazioni complessivo",
                 ));
                 ui.add_space(8.0);
-                ui.add_enabled(
-                    false,
-                    egui::Button::new(self.language.tr("PUBLISH RESULT", "PUBBLICA RISULTATO"))
-                        .min_size(egui::vec2(180.0, 30.0)),
-                )
-                .on_hover_text(self.language.tr(
-                    "Secure result publishing under development",
-                    "Pubblicazione sicura in sviluppo",
-                ));
+                self.publishing_controls(ui);
                 ui.separator();
                 for category in Category::ALL.into_iter().skip(1) {
                     ui.horizontal(|ui| {
@@ -368,6 +390,16 @@ impl eframe::App for BellaApp {
         let was_running = self.worker.is_some();
         self.poll_worker();
         self.poll_cloud();
+        self.poll_publish();
+        self.poll_delete();
+        if self.delete_worker.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        }
+        if self.publish_worker.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        }
         self.poll_updates();
         self.update_notification(ui);
         if self.update_worker.is_some() {
@@ -380,6 +412,9 @@ impl eframe::App for BellaApp {
         }
         if was_running && self.worker.is_none() && self.status == "COMPLETED" {
             self.refresh_score();
+            if self.auto_publish && self.score.as_ref().and_then(|s| s.overall).is_some() {
+                self.start_publish();
+            }
         }
         if self.worker.is_some() {
             ui.ctx()
@@ -610,6 +645,10 @@ impl eframe::App for BellaApp {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../assets/bellatech.png"))
+                    .expect("Invalid BellaTech icon"),
+            )
             .with_inner_size([1280.0, 900.0])
             .with_min_inner_size([800.0, 600.0]),
         ..Default::default()
@@ -654,6 +693,12 @@ impl BellaApp {
 }
 impl BellaApp {
     fn refresh_cloud(&mut self) {
+        if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
+            return;
+        }
+        if !bellatech_benchmark::release::CLOUD_ENABLED {
+            return;
+        }
         if self.worker.is_some() || self.cloud_worker.is_some() {
             return;
         }
@@ -756,6 +801,10 @@ impl BellaApp {
 }
 impl BellaApp {
     fn leaderboard_panel(&mut self, ui: &mut egui::Ui) {
+        if !bellatech_benchmark::release::CLOUD_ENABLED {
+            self.ranking_panel(ui);
+            return;
+        }
         let previous = self.global_ranking;
         ui.horizontal(|ui| {
             ui.selectable_value(
@@ -812,6 +861,13 @@ impl BellaApp {
 
 impl BellaApp {
     fn cloud_indicator(&self, ui: &mut egui::Ui) {
+        if !bellatech_benchmark::release::CLOUD_ENABLED {
+            ui.colored_label(
+                egui::Color32::GRAY,
+                self.language.tr("CLOUD | COMING SOON", "CLOUD | IN ARRIVO"),
+            );
+            return;
+        }
         let (label, color) = if self.cloud_worker.is_some() {
             (
                 self.language
@@ -888,6 +944,9 @@ fn cloud_cpu_details(ui: &mut egui::Ui, r: &bellatech_benchmark::cloud::models::
 
 impl BellaApp {
     fn settings_panel(&mut self, ui: &mut egui::Ui) {
+        self.privacy_panel(ui);
+        self.data_control_panel(ui);
+        ui.add_space(12.0);
         let lang = self.language;
         ui.heading(lang.tr("Settings", "Impostazioni"));
         ui.add_space(12.0);
@@ -896,10 +955,10 @@ impl BellaApp {
             ui.add_space(8.0);
             ui.radio_value(&mut self.language, Language::English, "English");
             ui.radio_value(&mut self.language, Language::Italian, "Italiano");
-            if lang != self.language {
-                if let Err(e) = bellatech_benchmark::ui::preferences::save_language(self.language) {
-                    self.logs.push(format!("[ERROR] Settings: {e}"));
-                }
+            if lang != self.language
+                && let Err(e) = bellatech_benchmark::ui::preferences::save_language(self.language)
+            {
+                self.logs.push(format!("[ERROR] Settings: {e}"));
             }
         });
     }
@@ -919,7 +978,7 @@ fn category_label(lang: Language, category: Category) -> &'static str {
     }
 }
 
-fn status_label<'a>(lang: Language, status: &'a str) -> &'a str {
+fn status_label(lang: Language, status: &str) -> &str {
     match status {
         "READY" => lang.tr("READY", "PRONTO"),
         "RUNNING" => lang.tr("RUNNING", "IN ESECUZIONE"),
@@ -933,6 +992,9 @@ fn status_label<'a>(lang: Language, status: &'a str) -> &'a str {
 
 impl BellaApp {
     fn refresh_updates(&mut self) {
+        if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
+            return;
+        }
         if self.update_worker.is_some() || self.worker.is_some() {
             return;
         }
@@ -987,12 +1049,10 @@ impl BellaApp {
                     ),
                 )
                 .changed()
-            {
-                if let Err(e) =
+                && let Err(e) =
                     bellatech_benchmark::ui::preferences::save_auto_update(self.auto_update)
-                {
-                    self.logs.push(format!("[ERROR] Settings: {e}"));
-                }
+            {
+                self.logs.push(format!("[ERROR] Settings: {e}"));
             }
             ui.add_space(8.0);
             if ui
@@ -1077,5 +1137,264 @@ impl BellaApp {
                 });
             });
         }
+    }
+}
+
+impl BellaApp {
+    fn start_publish(&mut self) {
+        if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
+            return;
+        }
+        if self.worker.is_some()
+            || self.publish_worker.is_some()
+            || self.cloud_worker.is_some()
+            || self.update_worker.is_some()
+        {
+            return;
+        }
+        let Some(path) = self.report_path.clone() else {
+            return;
+        };
+        match bellatech_benchmark::cloud::publish_worker::PublishWorker::spawn(
+            std::path::PathBuf::from(path),
+        ) {
+            Ok(worker) => {
+                self.publish_worker = Some(worker);
+                self.publish_status = "PUBLISHING".into();
+                self.logs.push("[CLOUD] Publishing benchmark...".into());
+            }
+            Err(e) => {
+                self.publish_status = "FAILED".into();
+                self.logs.push(format!("[CLOUD ERROR] {e}"));
+            }
+        }
+    }
+}
+impl BellaApp {
+    fn poll_publish(&mut self) {
+        let Some(worker) = &self.publish_worker else {
+            return;
+        };
+        match worker.receiver.try_recv() {
+            Ok(Ok(result)) => {
+                self.publish_worker = None;
+                self.publish_status = "PUBLISHED".into();
+                self.logs.push(format!(
+                    "[CLOUD] Published | Duplicate: {}",
+                    result.duplicate
+                ));
+                self.refresh_cloud();
+            }
+            Ok(Err(e)) => {
+                self.publish_worker = None;
+                self.publish_status = "FAILED".into();
+                self.logs.push(format!("[CLOUD ERROR] {e}"));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.publish_worker = None;
+                self.publish_status = "FAILED".into();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+}
+
+impl BellaApp {
+    fn publishing_controls(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        let enabled = self.delete_worker.is_none()
+            && self.delete_confirmation.is_none()
+            && self.report_path.is_some()
+            && self.worker.is_none()
+            && self.publish_worker.is_none()
+            && self.cloud_worker.is_none()
+            && self.update_worker.is_none()
+            && self.publish_status != "PUBLISHED";
+        if ui
+            .add_enabled(
+                enabled,
+                egui::Button::new(lang.tr("PUBLISH RESULT", "PUBBLICA RISULTATO"))
+                    .min_size(egui::vec2(180.0, 30.0)),
+            )
+            .clicked()
+        {
+            self.start_publish();
+        }
+        ui.small(lang.tr(
+            "Shares hardware details and benchmark results with the public ranking.",
+            "Condivide dati hardware e risultati con la classifica pubblica.",
+        ));
+        match self.publish_status.as_str() {
+            "PUBLISHING" => {
+                ui.spinner();
+                ui.label(lang.tr("Publishing...", "Pubblicazione in corso..."));
+            }
+            "PUBLISHED" => {
+                ui.colored_label(
+                    egui::Color32::LIGHT_GREEN,
+                    lang.tr("Published successfully", "Pubblicato correttamente"),
+                );
+            }
+            "FAILED" => {
+                ui.colored_label(
+                    egui::Color32::LIGHT_RED,
+                    lang.tr(
+                        "Publication failed. Retry available.",
+                        "Pubblicazione fallita. Puoi riprovare.",
+                    ),
+                );
+            }
+            _ => {}
+        }
+    }
+}
+impl BellaApp {
+    fn privacy_panel(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        ui.group(|ui| { ui.heading(lang.tr("Cloud & Privacy", "Cloud e Privacy")); let previous = self.auto_publish; if ui.add_enabled_ui(self.delete_worker.is_none() && self.delete_confirmation.is_none(), |ui| ui.checkbox(&mut self.auto_publish, lang.tr("Automatically publish new complete benchmarks", "Pubblica automaticamente i nuovi benchmark completi"))).inner.changed() && let Err(e) = bellatech_benchmark::ui::preferences::save_auto_publish(self.auto_publish) { self.auto_publish = previous; self.logs.push(format!("[ERROR] Settings: {e}")); }
+ui.small(lang.tr("No account required. Hardware and benchmark data are shared using a pseudonymous installation identity.", "Nessun account richiesto. I dati hardware e dei benchmark vengono condivisi tramite una identita pseudonimizzata.")); });
+    }
+}
+
+impl BellaApp {
+    fn start_delete(&mut self, remove_installation: bool) {
+        if self.worker.is_some()
+            || self.publish_worker.is_some()
+            || self.delete_worker.is_some()
+            || self.cloud_worker.is_some()
+            || self.update_worker.is_some()
+        {
+            return;
+        }
+        if let Err(e) = bellatech_benchmark::ui::preferences::save_auto_publish(false) {
+            self.delete_status = format!("Settings error: {e}");
+            return;
+        }
+        self.auto_publish = false;
+        match bellatech_benchmark::cloud::delete_worker::DeleteWorker::spawn(remove_installation) {
+            Ok(worker) => {
+                self.delete_worker = Some(worker);
+                self.delete_status = "PROCESSING".into();
+            }
+            Err(e) => {
+                self.delete_status = format!("ERROR: {e}");
+            }
+        }
+    }
+}
+impl BellaApp {
+    fn poll_delete(&mut self) {
+        let Some(worker) = &self.delete_worker else {
+            return;
+        };
+        match worker.receiver.try_recv() {
+            Ok(result) => {
+                self.delete_worker = None;
+                match result {
+                    Ok(Some(response)) => {
+                        self.delete_status = format!(
+                            "Deleted results: {} | Identity deleted: {}",
+                            response.deleted_results, response.installation_deleted
+                        );
+                        self.publish_status.clear();
+                        self.cloud_snapshot = None;
+                        self.refresh_cloud();
+                    }
+                    Ok(None) => {
+                        self.delete_status = "No local cloud identity found".into();
+                    }
+                    Err(e) => {
+                        self.delete_status = format!("ERROR: {e}");
+                    }
+                }
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.delete_worker = None;
+                self.delete_status = "ERROR: Worker disconnected".into();
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+}
+
+impl BellaApp {
+    fn data_control_panel(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        let idle = self.worker.is_none()
+            && self.publish_worker.is_none()
+            && self.delete_worker.is_none()
+            && self.cloud_worker.is_none()
+            && self.update_worker.is_none();
+        ui.group(|ui| {
+            ui.heading(lang.tr("Data Control", "Gestione dati"));
+            ui.small(lang.tr(
+                "Local benchmark reports will be preserved.",
+                "I report locali dei benchmark saranno conservati.",
+            ));
+            if ui
+                .add_enabled(
+                    idle && self.delete_confirmation.is_none(),
+                    egui::Button::new(
+                        lang.tr("Delete online results", "Cancella risultati online"),
+                    ),
+                )
+                .clicked()
+            {
+                self.delete_confirmation = Some(false);
+            }
+            if ui
+                .add_enabled(
+                    idle && self.delete_confirmation.is_none(),
+                    egui::Button::new(lang.tr("Delete cloud identity", "Elimina identita cloud")),
+                )
+                .clicked()
+            {
+                self.delete_confirmation = Some(true);
+            }
+            if let Some(remove_identity) = self.delete_confirmation {
+                ui.separator();
+                ui.colored_label(
+                    egui::Color32::from_rgb(255, 160, 60),
+                    if remove_identity {
+                        lang.tr(
+                            "Permanently delete your cloud identity and online results?",
+                            "Eliminare definitivamente identita cloud e risultati online?",
+                        )
+                    } else {
+                        lang.tr(
+                            "Permanently delete your online results?",
+                            "Eliminare definitivamente i risultati online?",
+                        )
+                    },
+                );
+                ui.small(lang.tr(
+                    "Automatic publishing will be disabled.",
+                    "La pubblicazione automatica verra disattivata.",
+                ));
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            idle,
+                            egui::Button::new(
+                                lang.tr("Confirm deletion", "Conferma cancellazione"),
+                            ),
+                        )
+                        .clicked()
+                    {
+                        self.delete_confirmation = None;
+                        self.start_delete(remove_identity);
+                    }
+                    if ui.button(lang.tr("Cancel", "Annulla")).clicked() {
+                        self.delete_confirmation = None;
+                    }
+                });
+            }
+            if self.delete_worker.is_some() {
+                ui.spinner();
+            }
+            if !self.delete_status.is_empty() {
+                ui.label(&self.delete_status);
+            }
+        });
     }
 }

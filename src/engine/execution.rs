@@ -71,10 +71,10 @@ fn run(
     let mut efficiency = Vec::new();
     let mut all = Vec::new();
     for c in &cores {
-        if c.efficiency_class == highest {
-            if let Some(&cpu) = c.logical_processors.first() {
-                physical.push((c.processor_group, cpu));
-            }
+        if c.efficiency_class == highest
+            && let Some(&cpu) = c.logical_processors.first()
+        {
+            physical.push((c.processor_group, cpu));
         }
         for &cpu in &c.logical_processors {
             let id = (c.processor_group, cpu);

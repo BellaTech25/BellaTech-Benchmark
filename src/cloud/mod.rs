@@ -1,3 +1,10 @@
 pub mod client;
+pub mod delete_worker;
+pub mod dpapi;
+pub mod identity;
+pub mod identity_manager;
 pub mod models;
+pub mod publish_worker;
+pub mod publisher;
+pub mod vault;
 pub mod worker;
