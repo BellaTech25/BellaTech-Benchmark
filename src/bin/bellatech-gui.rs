@@ -781,7 +781,7 @@ impl BellaApp {
                         .show(ui, |ui| {
                             for r in &s.ranking.results {
                                 ui.separator();
-                                cloud_cpu_details(ui, r);
+                                cloud_cpu_details(ui, r, self.language);
                             }
                         });
                 } else {
@@ -895,7 +895,11 @@ impl BellaApp {
         ui.colored_label(color, label);
     }
 }
-fn cloud_cpu_details(ui: &mut egui::Ui, r: &bellatech_benchmark::cloud::models::RankingEntry) {
+fn cloud_cpu_details(
+    ui: &mut egui::Ui,
+    r: &bellatech_benchmark::cloud::models::RankingEntry,
+    lang: Language,
+) {
     let orange = egui::Color32::from_rgb(255, 157, 56);
     egui::CollapsingHeader::new(
         egui::RichText::new(format!("#{} | {} | {:.2}", r.rank, r.cpu_model, r.score))
@@ -904,21 +908,27 @@ fn cloud_cpu_details(ui: &mut egui::Ui, r: &bellatech_benchmark::cloud::models::
     .id_salt(&r.result_id)
     .show(ui, |ui| {
         ui.small(format!(
-            "{} physical cores / {} logical threads",
-            r.physical_cores, r.logical_threads
+            "{} {} / {} {}",
+            r.physical_cores,
+            lang.tr("physical cores", "core fisici"),
+            r.logical_threads,
+            lang.tr("logical threads", "thread logici")
         ));
         ui.separator();
         for (name, value) in [
-            ("Overall", r.overall),
-            ("Single Core", r.single_core),
-            ("Multi Core", r.multi_core),
+            (category_label(lang, Category::Overall), r.overall),
+            (category_label(lang, Category::SingleCore), r.single_core),
+            (category_label(lang, Category::MultiCore), r.multi_core),
             ("FP32", r.fp32),
             ("FP64", r.fp64),
             ("AVX", r.avx),
             ("FMA", r.fma),
-            ("Memory Read", r.memory_read),
-            ("Memory Write", r.memory_write),
-            ("Memory Latency", r.memory_latency),
+            (category_label(lang, Category::MemoryRead), r.memory_read),
+            (category_label(lang, Category::MemoryWrite), r.memory_write),
+            (
+                category_label(lang, Category::MemoryLatency),
+                r.memory_latency,
+            ),
         ] {
             ui.horizontal(|ui| {
                 ui.label(name);
