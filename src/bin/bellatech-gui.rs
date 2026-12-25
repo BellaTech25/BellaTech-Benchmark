@@ -13,6 +13,7 @@ use bellatech_benchmark::ui::localization::Language;
 use bellatech_benchmark::updater::{models::UpdateStatus, worker::UpdateWorker};
 use eframe::egui;
 struct BellaApp {
+    hardware_inspector: bellatech_benchmark::ui::hardware::HardwareInspector,
     auto_publish: bool,
     delete_worker: Option<bellatech_benchmark::cloud::delete_worker::DeleteWorker>,
     delete_confirmation: Option<bool>,
@@ -58,6 +59,7 @@ impl Default for BellaApp {
             "[INFO] Ready for configuration".into(),
         ];
         Self {
+            hardware_inspector: bellatech_benchmark::ui::hardware::HardwareInspector::default(),
             cpu,
             physical,
             passes: 3,
@@ -588,31 +590,7 @@ impl eframe::App for BellaApp {
                         });
                     }
                     1 => {
-                        ui.heading(
-                            self.language
-                                .tr("Hardware Information", "Informazioni hardware"),
-                        );
-                        ui.label(&self.cpu.brand);
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Vendor", "Produttore"),
-                            self.cpu.vendor
-                        ));
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Physical cores", "Core fisici"),
-                            self.physical
-                        ));
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Logical processors", "Processori logici"),
-                            self.cpu.logical_processors
-                        ));
-                        ui.label(format!(
-                            "AVX: {} | AVX2: {} | AVX512: {}",
-                            self.cpu.avx, self.cpu.avx2, self.cpu.avx512f
-                        ));
-                        ui.label(format!("AES: {} | FMA: {}", self.cpu.aes, self.cpu.fma));
+                        self.hardware_inspector.show(ui, &self.cpu, self.language);
                     }
                     4 => {
                         self.settings_panel(ui);
