@@ -127,6 +127,7 @@ dependencies = [
  "eframe",
  "raw-cpuid",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "windows 0.101.0",

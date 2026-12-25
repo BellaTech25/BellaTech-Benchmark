@@ -10,8 +10,13 @@ use bellatech_benchmark::engine::{
 };
 use bellatech_benchmark::hardware::{cpu::CpuInfo, topology};
 use bellatech_benchmark::ui::localization::Language;
+use bellatech_benchmark::updater::{models::UpdateStatus, worker::UpdateWorker};
 use eframe::egui;
 struct BellaApp {
+    auto_update: bool,
+    update_worker: Option<UpdateWorker>,
+    update_status: Option<UpdateStatus>,
+    update_error: Option<String>,
     language: Language,
     cpu: CpuInfo,
     physical: usize,
@@ -66,12 +71,21 @@ impl Default for BellaApp {
             cloud_snapshot: None,
             cloud_error: None,
             global_ranking: true,
+            auto_update: bellatech_benchmark::ui::preferences::load_auto_update(),
+            update_worker: None,
+            update_status: None,
+            update_error: None,
             language: bellatech_benchmark::ui::preferences::load_language(),
         }
     }
 }
 impl BellaApp {
     fn start_benchmark(&mut self) {
+        if self.update_worker.is_some() {
+            self.logs
+                .push("[INFO] Wait for update check to complete".into());
+            return;
+        }
         if self.cloud_worker.is_some() {
             self.logs
                 .push("[INFO] Wait for cloud synchronization before benchmarking".into());
@@ -354,6 +368,12 @@ impl eframe::App for BellaApp {
         let was_running = self.worker.is_some();
         self.poll_worker();
         self.poll_cloud();
+        self.poll_updates();
+        self.update_notification(ui);
+        if self.update_worker.is_some() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(250));
+        }
         if self.cloud_worker.is_some() {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
@@ -432,7 +452,10 @@ impl eframe::App for BellaApp {
                                         .tr("Benchmark Configuration", "Configurazione benchmark"),
                                 );
                                 ui.add_space(12.0);
-                                ui.label(self.language.tr("Benchmark mode", "ModalitÃ  benchmark"));
+                                ui.label(
+                                    self.language
+                                        .tr("Benchmark mode", "Modalit\u{00E0} benchmark"),
+                                );
                                 let modes = [
                                     self.language.tr("Full Benchmark", "Benchmark completo"),
                                     self.language.tr("CPU Single Core", "CPU singolo core"),
@@ -558,6 +581,9 @@ impl eframe::App for BellaApp {
                     }
                     4 => {
                         self.settings_panel(ui);
+                        ui.add_space(16.0);
+                        self.update_panel(ui);
+                        self.update_status_panel(ui);
                     }
                     3 => {
                         ui.push_id("dedicated_leaderboard", |ui| self.leaderboard_panel(ui));
@@ -602,6 +628,9 @@ fn main() -> eframe::Result<()> {
             let mut app = BellaApp::default();
             app.load_history();
             app.refresh_cloud();
+            if app.auto_update {
+                app.refresh_updates();
+            }
             Ok(Box::new(app))
         }),
     )
@@ -899,5 +928,154 @@ fn status_label<'a>(lang: Language, status: &'a str) -> &'a str {
         "STOPPING" => lang.tr("STOPPING", "INTERRUZIONE"),
         "CANCELLED" => lang.tr("CANCELLED", "ANNULLATO"),
         _ => status,
+    }
+}
+
+impl BellaApp {
+    fn refresh_updates(&mut self) {
+        if self.update_worker.is_some() || self.worker.is_some() {
+            return;
+        }
+        self.update_error = None;
+        self.update_status = None;
+        match UpdateWorker::spawn() {
+            Ok(w) => self.update_worker = Some(w),
+            Err(e) => self.update_error = Some(e),
+        }
+    }
+    fn poll_updates(&mut self) {
+        let result = match &self.update_worker {
+            Some(w) => w.receiver.try_recv(),
+            None => return,
+        };
+        match result {
+            Ok(Ok(status)) => {
+                self.update_status = Some(status);
+                self.update_worker = None;
+            }
+            Ok(Err(e)) => {
+                self.update_error = Some(e);
+                self.update_worker = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.update_error = Some("Update worker disconnected".into());
+                self.update_worker = None;
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+}
+impl BellaApp {
+    fn update_panel(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        ui.group(|ui| {
+            ui.heading("BellaTech Update Center");
+            ui.add_space(8.0);
+            ui.label(format!(
+                "{}: {}",
+                lang.tr("Installed version", "Versione installata"),
+                env!("CARGO_PKG_VERSION")
+            ));
+            ui.label(lang.tr("Channel: Stable", "Canale: Stabile"));
+            ui.label("Provider: GitHub Releases");
+            if ui
+                .checkbox(
+                    &mut self.auto_update,
+                    lang.tr(
+                        "Check for updates at startup",
+                        "Controlla aggiornamenti all\u{0027}avvio",
+                    ),
+                )
+                .changed()
+            {
+                if let Err(e) =
+                    bellatech_benchmark::ui::preferences::save_auto_update(self.auto_update)
+                {
+                    self.logs.push(format!("[ERROR] Settings: {e}"));
+                }
+            }
+            ui.add_space(8.0);
+            if ui
+                .add_enabled(
+                    self.update_worker.is_none() && self.worker.is_none(),
+                    egui::Button::new(lang.tr("Check for updates", "Controlla aggiornamenti")),
+                )
+                .clicked()
+            {
+                self.refresh_updates();
+            }
+        });
+    }
+}
+impl BellaApp {
+    fn update_status_panel(&self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        if self.update_worker.is_some() {
+            ui.spinner();
+            ui.label(lang.tr("Checking for updates...", "Ricerca aggiornamenti..."));
+        }
+        if let Some(e) = &self.update_error {
+            ui.colored_label(
+                egui::Color32::LIGHT_RED,
+                format!("{}: {e}", lang.tr("Update error", "Errore aggiornamenti")),
+            );
+        }
+        match &self.update_status {
+            Some(UpdateStatus::UpToDate) => {
+                ui.colored_label(
+                    egui::Color32::LIGHT_GREEN,
+                    lang.tr("Application is up to date", "Applicazione aggiornata"),
+                );
+            }
+            Some(UpdateStatus::NoRelease) => {
+                ui.label(lang.tr(
+                    "No stable release available",
+                    "Nessuna release stabile disponibile",
+                ));
+            }
+            Some(UpdateStatus::Available(r)) => {
+                ui.colored_label(
+                    egui::Color32::from_rgb(255, 157, 56),
+                    format!(
+                        "{}: {}",
+                        lang.tr("New version available", "Nuova versione disponibile"),
+                        r.tag_name
+                    ),
+                );
+                if let Some(body) = &r.body {
+                    ui.label(body);
+                }
+                ui.hyperlink_to(
+                    lang.tr("View GitHub release", "Visualizza release GitHub"),
+                    "https://github.com/BellaTech25/BellaTech-Benchmark/releases",
+                );
+            }
+            None => {}
+        }
+    }
+}
+impl BellaApp {
+    fn update_notification(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language;
+        if let Some(UpdateStatus::Available(release)) = &self.update_status {
+            ui.group(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(255, 157, 56),
+                        format!(
+                            "{}: {}",
+                            lang.tr("New update available", "Nuovo aggiornamento disponibile"),
+                            release.tag_name
+                        ),
+                    );
+                    if ui
+                        .button(lang.tr("View update", "Visualizza aggiornamento"))
+                        .clicked()
+                    {
+                        self.tab = 4;
+                    }
+                });
+            });
+        }
     }
 }
