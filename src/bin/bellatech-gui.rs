@@ -13,6 +13,7 @@ use bellatech_benchmark::ui::localization::Language;
 use bellatech_benchmark::updater::{models::UpdateStatus, worker::UpdateWorker};
 use eframe::egui;
 struct BellaApp {
+    hardware_inspector: bellatech_benchmark::ui::hardware::HardwareInspector,
     auto_publish: bool,
     delete_worker: Option<bellatech_benchmark::cloud::delete_worker::DeleteWorker>,
     delete_confirmation: Option<bool>,
@@ -58,6 +59,7 @@ impl Default for BellaApp {
             "[INFO] Ready for configuration".into(),
         ];
         Self {
+            hardware_inspector: bellatech_benchmark::ui::hardware::HardwareInspector::default(),
             cpu,
             physical,
             passes: 3,
@@ -93,6 +95,12 @@ impl Default for BellaApp {
 }
 impl BellaApp {
     fn start_benchmark(&mut self) {
+        self.hardware_inspector.poll_gpu();
+        if self.hardware_inspector.gpu_busy() {
+            self.logs
+                .push("[INFO] Wait for GPU inspection to complete".into());
+            return;
+        }
         if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
             return;
         }
@@ -144,6 +152,7 @@ impl BellaApp {
 }
 impl BellaApp {
     fn poll_worker(&mut self) {
+        self.hardware_inspector.poll_gpu();
         let mut finished = false;
         if let Some(worker) = &self.worker {
             let mut disconnected = false;
@@ -355,7 +364,7 @@ impl BellaApp {
             }
             egui::ScrollArea::vertical()
                 .id_salt("ranking_scroll")
-                .max_height(240.0)
+                .max_height(if self.tab == 3 { f32::INFINITY } else { 240.0 })
                 .show(ui, |ui| {
                     for (i, entry) in rows.iter().enumerate() {
                         let value = self.ranking_category.score(&entry.score).unwrap_or(0.0);
@@ -432,7 +441,10 @@ impl eframe::App for BellaApp {
                         .strong(),
                 );
             });
-            ui.label("Performance & Hardware Analysis Suite | v0.1.0");
+            ui.label(concat!(
+                "Performance & Hardware Analysis Suite | v",
+                env!("CARGO_PKG_VERSION")
+            ));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 for (i, name) in [
@@ -588,31 +600,12 @@ impl eframe::App for BellaApp {
                         });
                     }
                     1 => {
-                        ui.heading(
-                            self.language
-                                .tr("Hardware Information", "Informazioni hardware"),
+                        self.hardware_inspector.show(
+                            ui,
+                            &self.cpu,
+                            self.language,
+                            self.worker.is_some(),
                         );
-                        ui.label(&self.cpu.brand);
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Vendor", "Produttore"),
-                            self.cpu.vendor
-                        ));
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Physical cores", "Core fisici"),
-                            self.physical
-                        ));
-                        ui.label(format!(
-                            "{}: {}",
-                            self.language.tr("Logical processors", "Processori logici"),
-                            self.cpu.logical_processors
-                        ));
-                        ui.label(format!(
-                            "AVX: {} | AVX2: {} | AVX512: {}",
-                            self.cpu.avx, self.cpu.avx2, self.cpu.avx512f
-                        ));
-                        ui.label(format!("AES: {} | FMA: {}", self.cpu.aes, self.cpu.fma));
                     }
                     4 => {
                         self.settings_panel(ui);
@@ -777,11 +770,11 @@ impl BellaApp {
                 if s.ranking.category == self.cloud_category() {
                     egui::ScrollArea::vertical()
                         .id_salt("cloud_ranking_scroll")
-                        .max_height(420.0)
+                        .max_height(if self.tab == 3 { f32::INFINITY } else { 420.0 })
                         .show(ui, |ui| {
                             for r in &s.ranking.results {
                                 ui.separator();
-                                cloud_cpu_details(ui, r);
+                                cloud_cpu_details(ui, r, self.language);
                             }
                         });
                 } else {
@@ -895,7 +888,11 @@ impl BellaApp {
         ui.colored_label(color, label);
     }
 }
-fn cloud_cpu_details(ui: &mut egui::Ui, r: &bellatech_benchmark::cloud::models::RankingEntry) {
+fn cloud_cpu_details(
+    ui: &mut egui::Ui,
+    r: &bellatech_benchmark::cloud::models::RankingEntry,
+    lang: Language,
+) {
     let orange = egui::Color32::from_rgb(255, 157, 56);
     egui::CollapsingHeader::new(
         egui::RichText::new(format!("#{} | {} | {:.2}", r.rank, r.cpu_model, r.score))
@@ -904,21 +901,27 @@ fn cloud_cpu_details(ui: &mut egui::Ui, r: &bellatech_benchmark::cloud::models::
     .id_salt(&r.result_id)
     .show(ui, |ui| {
         ui.small(format!(
-            "{} physical cores / {} logical threads",
-            r.physical_cores, r.logical_threads
+            "{} {} / {} {}",
+            r.physical_cores,
+            lang.tr("physical cores", "core fisici"),
+            r.logical_threads,
+            lang.tr("logical threads", "thread logici")
         ));
         ui.separator();
         for (name, value) in [
-            ("Overall", r.overall),
-            ("Single Core", r.single_core),
-            ("Multi Core", r.multi_core),
+            (category_label(lang, Category::Overall), r.overall),
+            (category_label(lang, Category::SingleCore), r.single_core),
+            (category_label(lang, Category::MultiCore), r.multi_core),
             ("FP32", r.fp32),
             ("FP64", r.fp64),
             ("AVX", r.avx),
             ("FMA", r.fma),
-            ("Memory Read", r.memory_read),
-            ("Memory Write", r.memory_write),
-            ("Memory Latency", r.memory_latency),
+            (category_label(lang, Category::MemoryRead), r.memory_read),
+            (category_label(lang, Category::MemoryWrite), r.memory_write),
+            (
+                category_label(lang, Category::MemoryLatency),
+                r.memory_latency,
+            ),
         ] {
             ui.horizontal(|ui| {
                 ui.label(name);

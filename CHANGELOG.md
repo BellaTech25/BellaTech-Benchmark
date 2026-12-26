@@ -1,4 +1,4 @@
-\# Changelog
+﻿# Changelog
 
 
 
@@ -6,7 +6,29 @@ All notable changes to BellaTech Benchmark will be documented in this file.
 
 
 
-\## \[0.1.0] — 2026-12-25
+## [0.1.1] - 2026-12-26
+
+### Added
+- Interactive CPU topology and cache inspector.
+- RAM module inspector with native SMBIOS detection.
+- GPU inspector with Intel, NVIDIA and AMD architecture support.
+- Direct3D, Vulkan, OpenCL and OpenGL capability detection.
+- Experimental monitoring foundations: CPU, memory, history and frequency sampling.
+- Internal privilege detection, UAC and native IPC foundations.
+
+### Improved
+- Multicore worker synchronization and error handling.
+- Dynamic leaderboard layout and localization.
+- Benchmark progress reporting.
+- Backend compatibility with versions 0.1.0 and 0.1.1.
+
+### Known limitations
+- Advanced monitoring is not enabled in this release.
+- NVIDIA and AMD detection require additional physical hardware validation.
+- Existing alpha users must download this update manually.
+
+
+## [0.1.0] — 2026-12-25
 
 
 
@@ -14,7 +36,7 @@ All notable changes to BellaTech Benchmark will be documented in this file.
 
 
 
-\### Added
+### Added
 
 
 
@@ -122,7 +144,7 @@ All notable changes to BellaTech Benchmark will be documented in this file.
 
 
 
-\### Quality Assurance
+### Quality Assurance
 
 
 
@@ -136,7 +158,7 @@ All notable changes to BellaTech Benchmark will be documented in this file.
 
 
 
-\### Known Limitations
+### Known Limitations
 
 
 
@@ -173,4 +195,5 @@ Born on Christmas Day, December 25, 2026.
 
 
 https://bellatechweb.it
+
 

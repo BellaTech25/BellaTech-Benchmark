@@ -1,0 +1,4 @@
+﻿import {readFileSync} from "node:fs"; import assert from "node:assert/strict"; import {parseReport} from "../src/parser"; import {validateReport} from "../src/report";
+const raw=readFileSync(process.argv[2],"utf8"); const report=parseReport(raw) as Record<string,unknown>; report.application_version="0.1.0"; const old=validateReport(report); assert.equal(old.benchmark_version,"0.1.0"); console.log("v0.1.0 compatibility: PASS");
+report.application_version="0.1.1"; const current=validateReport(report); assert.equal(current.benchmark_version,"0.1.1"); assert.deepEqual(current.score,old.score); console.log("v0.1.1 compatibility: PASS"); console.log("BellaScore consistency: PASS");
+for(const version of ["0.0.1","0.1.2","9.9.9","",null]){report.application_version=version; assert.throws(()=>validateReport(report),/Unsupported benchmark version/);} console.log("Unsupported versions rejected: PASS");

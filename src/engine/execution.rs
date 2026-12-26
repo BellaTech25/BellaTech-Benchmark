@@ -160,6 +160,15 @@ fn run(
         };
         for (name, cpus) in modes {
             checkpoint(token)?;
+            log(
+                tx,
+                format!(
+                    "[TEST] {} | {} threads | {} repetitions",
+                    name,
+                    cpus.len(),
+                    config.repetitions
+                ),
+            );
             let r = multi_runner::run(&cpus, config.repetitions)?;
             log(
                 tx,
@@ -198,6 +207,14 @@ fn run(
             256 * 1024 * 1024,
         ] {
             checkpoint(token)?;
+            log(
+                tx,
+                format!(
+                    "[TEST] Memory | {} KiB | {} repetitions",
+                    size / 1024,
+                    config.repetitions
+                ),
+            );
             let r = memory_runner::run(size, config.repetitions)?;
             log(
                 tx,

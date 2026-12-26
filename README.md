@@ -1,6 +1,6 @@
 ﻿# BellaTech Benchmark
 
-![Version](https://img.shields.io/badge/version-0.1.0-orange) ![Language](https://img.shields.io/badge/language-Rust-orange) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)
+![Version](https://img.shields.io/badge/version-0.1.1-orange) ![Language](https://img.shields.io/badge/language-Rust-orange) ![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)
 
 ## Performance & Hardware Analysis Suite
 
@@ -55,3 +55,4 @@ Copyright 2026 BellaTech Web.
 
 - [Privacy Policy - English](PRIVACY.md)
 - [Informativa sulla privacy - Italiano](PRIVACY.it.md)
+
