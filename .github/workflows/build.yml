@@ -1,0 +1,53 @@
+﻿name: BellaTech Benchmark CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Rust
+        run: rustup toolchain install 1.99.1-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
+
+      - name: Rust version
+        run: cargo +1.99.1 --version
+
+      - name: Formatting
+        run: cargo +1.99.1 fmt --all -- --check
+
+      - name: Clippy
+        run: cargo +1.99.1 clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Unit tests
+        run: cargo +1.99.1 test --locked --lib
+
+      - name: Build release
+        run: cargo +1.99.1 build --release --locked --bin bellatech-gui --bin bellatech-benchmark
+
+      - name: Prepare distribution
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force distribution | Out-Null
+          Copy-Item target/release/bellatech-gui.exe distribution/BellaTech-Benchmark.exe
+          $hash = (Get-FileHash distribution/BellaTech-Benchmark.exe -Algorithm SHA256).Hash
+          "$hash  BellaTech-Benchmark.exe" | Set-Content distribution/SHA256SUMS.txt -Encoding utf8
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BellaTech-Benchmark-Windows-x64
+          path: distribution/
+          retention-days: 30
+          if-no-files-found: error

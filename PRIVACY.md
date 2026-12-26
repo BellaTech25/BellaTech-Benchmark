@@ -1,4 +1,4 @@
-﻿# BellaTech Benchmark - Privacy Policy
+# BellaTech Benchmark - Privacy Policy
 
 Last updated: December 26, 2026
 
@@ -57,4 +57,3 @@ Published benchmark results and installation records currently have no automatic
 ## 12. International Data Processing
 
 The benchmark database uses Cloudflare D1 with EU jurisdiction. Network processing and third-party services may involve processing outside the European Economic Area.
-

@@ -8,7 +8,17 @@ fn main() {
         res.set("OriginalFilename", "BellaTech-Benchmark.exe");
         res.set("InternalName", "BellaTech Benchmark");
         res.set("ProductVersion", env!("CARGO_PKG_VERSION"));
-        res.set("FileVersion", "0.1.0.0");
+        res.set(
+            "FileVersion",
+            concat!(
+                env!("CARGO_PKG_VERSION_MAJOR"),
+                ".",
+                env!("CARGO_PKG_VERSION_MINOR"),
+                ".",
+                env!("CARGO_PKG_VERSION_PATCH"),
+                ".0"
+            ),
+        );
         if std::path::Path::new("assets/bellatech.ico").exists() {
             res.set_icon("assets/bellatech.ico");
         }
