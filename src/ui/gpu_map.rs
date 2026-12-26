@@ -4,6 +4,10 @@ const ORANGE: Color32 = Color32::from_rgb(255, 157, 56);
 const BLUE: Color32 = Color32::from_rgb(66, 110, 153);
 const PANEL: Color32 = Color32::from_rgb(25, 35, 46);
 pub fn show(ui: &mut egui::Ui, gpu: &GpuInfo, selected: &mut usize, lang: Language) {
+    if gpu.vendor_id == 0x1002 && !gpu.software_adapter {
+        crate::ui::gpu_amd_map::show(ui, gpu, selected, lang);
+        return;
+    }
     if let Some(nvidia) = &gpu.nvidia {
         crate::ui::gpu_nvidia_map::show(ui, nvidia, selected, lang);
         return;

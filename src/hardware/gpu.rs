@@ -521,3 +521,14 @@ impl GpuInventory {
             .count()
     }
 }
+impl GpuInfo {
+    pub fn amd_info(&self) -> Option<super::gpu_amd_fusion::AmdUnifiedInfo> {
+        if self.vendor_id != 0x1002 || self.software_adapter {
+            return None;
+        }
+        super::gpu_amd_fusion::resolve(
+            self.opencl.as_ref().and_then(|d| d.amd_attributes.as_ref()),
+            self.vulkan.as_ref().and_then(|d| d.amd_attributes.as_ref()),
+        )
+    }
+}

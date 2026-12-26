@@ -1,5 +1,6 @@
 pub mod components;
 pub mod cpu_map;
+pub mod gpu_amd_map;
 pub mod gpu_inspector;
 pub mod gpu_map;
 pub mod gpu_nvidia_map;

@@ -14,6 +14,7 @@ pub struct OpenClPlatform {
 }
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct OpenClDevice {
+    pub amd_attributes: Option<super::gpu_amd::AmdGpuAttributes>,
     pub identity: Option<OpenClIdentity>,
     pub memory: OpenClMemory,
     pub floating_point: OpenClFloatingPoint,
@@ -38,6 +39,7 @@ fn decode_device(d: &Device) -> OpenClDevice {
         memory: decode_memory(d),
         floating_point: decode_floating(d),
         intel_topology: decode_intel(d),
+        amd_attributes: super::gpu_amd::detect(d),
         name: d.name().unwrap_or_default(),
         vendor: d.vendor().unwrap_or_default(),
         vendor_id: d.vendor_id().ok(),

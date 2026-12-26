@@ -2,6 +2,7 @@ use ash::{Entry, Instance, vk};
 use serde::Serialize;
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct VulkanDevice {
+    pub amd_attributes: Option<super::gpu_amd_vulkan::AmdVulkanAttributes>,
     pub name: String,
     pub vendor_id: u32,
     pub device_id: u32,
@@ -82,6 +83,13 @@ pub fn detect() -> Result<VulkanInfo, String> {
             .collect();
         extensions.sort();
         devices.push(VulkanDevice {
+            amd_attributes: super::gpu_amd_vulkan::detect(
+                &context.instance,
+                device,
+                p.vendor_id,
+                loader.min(vk::API_VERSION_1_3).min(p.api_version),
+                &extensions,
+            ),
             identity: detect_identity(
                 &context.instance,
                 device,
