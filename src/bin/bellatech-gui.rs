@@ -441,7 +441,10 @@ impl eframe::App for BellaApp {
                         .strong(),
                 );
             });
-            ui.label("Performance & Hardware Analysis Suite | v0.1.0");
+            ui.label(concat!(
+                "Performance & Hardware Analysis Suite | v",
+                env!("CARGO_PKG_VERSION")
+            ));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 for (i, name) in [
