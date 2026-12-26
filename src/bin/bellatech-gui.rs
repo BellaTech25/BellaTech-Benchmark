@@ -95,6 +95,12 @@ impl Default for BellaApp {
 }
 impl BellaApp {
     fn start_benchmark(&mut self) {
+        self.hardware_inspector.poll_gpu();
+        if self.hardware_inspector.gpu_busy() {
+            self.logs
+                .push("[INFO] Wait for GPU inspection to complete".into());
+            return;
+        }
         if self.delete_worker.is_some() || self.delete_confirmation.is_some() {
             return;
         }
@@ -146,6 +152,7 @@ impl BellaApp {
 }
 impl BellaApp {
     fn poll_worker(&mut self) {
+        self.hardware_inspector.poll_gpu();
         let mut finished = false;
         if let Some(worker) = &self.worker {
             let mut disconnected = false;
@@ -590,7 +597,12 @@ impl eframe::App for BellaApp {
                         });
                     }
                     1 => {
-                        self.hardware_inspector.show(ui, &self.cpu, self.language);
+                        self.hardware_inspector.show(
+                            ui,
+                            &self.cpu,
+                            self.language,
+                            self.worker.is_some(),
+                        );
                     }
                     4 => {
                         self.settings_panel(ui);

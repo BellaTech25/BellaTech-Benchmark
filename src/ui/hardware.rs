@@ -2,6 +2,7 @@ use crate::hardware::{cache, cpu::CpuInfo, cpu_details::CpuDetails, ram, topolog
 use crate::ui::localization::Language;
 use eframe::egui;
 pub struct HardwareInspector {
+    gpu: crate::ui::gpu_inspector::GpuInspector,
     details: CpuDetails,
     cores: Result<Vec<topology::CoreInfo>, String>,
     caches: Result<Vec<cache::CacheInstance>, String>,
@@ -13,6 +14,7 @@ pub struct HardwareInspector {
 impl Default for HardwareInspector {
     fn default() -> Self {
         Self {
+            gpu: crate::ui::gpu_inspector::GpuInspector::default(),
             details: CpuDetails::detect(),
             cores: topology::detect(),
             caches: cache::detect(),
@@ -24,7 +26,19 @@ impl Default for HardwareInspector {
     }
 }
 impl HardwareInspector {
-    pub fn show(&mut self, ui: &mut egui::Ui, cpu: &CpuInfo, lang: Language) {
+    pub fn gpu_busy(&self) -> bool {
+        self.gpu.is_busy()
+    }
+    pub fn poll_gpu(&mut self) {
+        self.gpu.poll()
+    }
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        cpu: &CpuInfo,
+        lang: Language,
+        benchmark_active: bool,
+    ) {
         ui.heading(
             egui::RichText::new("BellaTech Hardware Inspector")
                 .color(egui::Color32::from_rgb(255, 157, 56))
@@ -56,6 +70,8 @@ impl HardwareInspector {
                     ui.label(e);
                 }
             }
+        } else if self.tab == 2 {
+            self.gpu.show(ui, lang, benchmark_active);
         } else {
             ui.label(lang.tr("Module under development", "Modulo in sviluppo"));
         }
