@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/banner.svg" alt="BellaTech Benchmark" width="100%"></p>
+<p align="center"><img src="assets/banner.png" alt="BellaTech Benchmark" width="100%"></p>
 
 # BellaTech Benchmark
 
