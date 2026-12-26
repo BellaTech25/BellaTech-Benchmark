@@ -11,3 +11,5 @@
 .dev.vars.*
 /docs/*.rs
 /backend/wrangler.jsonc
+
+/dist/
