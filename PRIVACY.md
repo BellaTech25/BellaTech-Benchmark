@@ -1,27 +1,60 @@
 ﻿# BellaTech Benchmark - Privacy Policy
 
-Effective date: December 25, 2026
+Last updated: December 26, 2026
 
-## Data controller
-BellaTech Web - https://bellatechweb.it
+## 1. Data Controller
 
-## Local processing
-Benchmark tests run locally. Local reports and preferences are stored on your device.
+BellaTech Benchmark is maintained by Orazio Bella under the BellaTech Web project. Privacy inquiries may be sent to bellatech25@gmail.com.
 
-## Cloud services
-When publishing results, the service receives hardware information, benchmark measurements, software version and a pseudonymous installation identifier. No personal account is required.
+## 2. Local Processing
 
-## Public leaderboard
-Published hardware models and benchmark scores are publicly accessible.
+Benchmark execution and hardware analysis are performed locally. The application can run benchmarks without an internet connection. Local benchmark reports and application preferences are stored on the user device.
 
-## Security
-Cloud communications use HTTPS. Installation credentials are protected locally using Windows DPAPI. The service uses pseudonymized network identifiers for rate limiting.
+## 3. Data Collected by Online Services
 
-## Infrastructure
-The service uses Cloudflare Workers and an EU-jurisdiction D1 database. Network processing may occur outside the EU.
+When benchmark publication is enabled, the application transmits benchmark reports, CPU information, processor topology, performance measurements, software version and timestamps.
 
-## User controls
-Automatic publishing can be disabled in Settings. Users can request deletion of online results or their cloud installation identity. Local benchmark reports are preserved.
+Online services use a randomly generated installation identifier and an authentication token. These identifiers are pseudonymous, not anonymous. IP addresses may be processed for network security, abuse prevention and rate limiting.
 
-## Contact
-https://bellatechweb.it
+## 4. Purposes of Processing
+
+Data is processed to provide benchmark rankings, compare hardware performance, validate submitted results, maintain service functionality and prevent abuse.
+
+## 5. Public Leaderboards
+
+Published benchmark results, CPU models, performance scores, result identifiers and submission timestamps may be publicly accessible. Authentication tokens are not displayed in public rankings. Usernames are not required.
+
+## 6. Infrastructure and Third-Party Services
+
+Online benchmark services use Cloudflare Workers and Cloudflare D1. GitHub hosts the source code, releases and update information. These providers may process technical connection data under their respective privacy policies.
+
+- https://www.cloudflare.com/privacypolicy/
+- https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+
+## 7. Data Security
+
+Online communications use HTTPS. Installation credentials are protected locally using Windows Data Protection API (DPAPI). Server-side authentication, input validation and rate limiting are implemented to reduce unauthorized access and abuse.
+
+## 8. User Controls
+
+Automatic benchmark publication is enabled by default in the current Public Alpha. Users can disable this feature through application settings before running a benchmark. The application provides controls for deleting published benchmark results and the associated online installation identity. Local reports remain on the device unless separately removed.
+
+## 9. Privacy Rights
+
+Where applicable, users may request access, correction, deletion, restriction or portability of their personal data, object to processing and lodge a complaint with a competent supervisory authority. Contact bellatech25@gmail.com for privacy requests.
+
+## 10. Changes to This Policy
+
+Updates to this policy will be published in the official BellaTech Benchmark repository.
+
+https://github.com/BellaTech25/BellaTech-Benchmark
+
+
+## 11. Data Retention
+
+Published benchmark results and installation records currently have no automatic expiration. Users can request their deletion through application settings. Rate-limiting records with window timestamps older than 24 hours are removed during scheduled maintenance.
+
+## 12. International Data Processing
+
+The benchmark database uses Cloudflare D1 with EU jurisdiction. Network processing and third-party services may involve processing outside the European Economic Area.
+

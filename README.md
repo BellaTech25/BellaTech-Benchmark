@@ -59,3 +59,7 @@ Copyright 2026 BellaTech Web.
 - [Informativa sulla privacy - Italiano](PRIVACY.it.md)
 
 
+
+## Privacy
+
+Please read our [Privacy Policy](PRIVACY.md) for information about local processing, online benchmark publication and data protection.
