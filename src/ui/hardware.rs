@@ -1,4 +1,4 @@
-use crate::hardware::{cache, cpu::CpuInfo, cpu_details::CpuDetails, topology};
+use crate::hardware::{cache, cpu::CpuInfo, cpu_details::CpuDetails, ram, topology};
 use crate::ui::localization::Language;
 use eframe::egui;
 pub struct HardwareInspector {
@@ -7,6 +7,8 @@ pub struct HardwareInspector {
     caches: Result<Vec<cache::CacheInstance>, String>,
     tab: usize,
     selected_core: Option<usize>,
+    memory: Result<ram::MemoryInfo, String>,
+    selected_memory: Option<u16>,
 }
 impl Default for HardwareInspector {
     fn default() -> Self {
@@ -16,6 +18,8 @@ impl Default for HardwareInspector {
             caches: cache::detect(),
             tab: 0,
             selected_core: None,
+            memory: ram::detect(),
+            selected_memory: None,
         }
     }
 }
@@ -45,6 +49,13 @@ impl HardwareInspector {
         ui.separator();
         if self.tab == 0 {
             self.cpu_panel(ui, cpu, lang);
+        } else if self.tab == 1 {
+            match &self.memory {
+                Ok(info) => crate::ui::ram_map::show(ui, info, &mut self.selected_memory, lang),
+                Err(e) => {
+                    ui.label(e);
+                }
+            }
         } else {
             ui.label(lang.tr("Module under development", "Modulo in sviluppo"));
         }
